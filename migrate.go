@@ -7,6 +7,7 @@ package migrate
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"sync"
 	"time"
@@ -32,6 +33,10 @@ var (
 	ErrInvalidVersion = errors.New("version must be >= -1")
 	ErrLocked         = errors.New("database locked")
 	ErrLockTimeout    = errors.New("timeout: can't acquire database lock")
+
+	// ErrVersionTooLarge is returned for a migration version that does not fit
+	// in an int, such as a timestamp version on a 32-bit platform.
+	ErrVersionTooLarge = fmt.Errorf("version must be <= %d", math.MaxInt)
 )
 
 // ErrShortLimit is an error returned when not enough migrations
@@ -210,6 +215,10 @@ func (m *Migrate) Close() (source error, database error) {
 // Migrate looks at the currently active migration version,
 // then migrates either up or down to the specified version.
 func (m *Migrate) Migrate(version uint) error {
+	if err := checkVersion(version); err != nil {
+		return err
+	}
+
 	if err := m.lock(); err != nil {
 		return err
 	}
@@ -830,6 +839,10 @@ func (m *Migrate) stop() bool {
 // newMigration is a helper func that returns a *Migration for the
 // specified version and targetVersion.
 func (m *Migrate) newMigration(version uint, targetVersion int) (*Migration, error) {
+	if err := checkVersion(version); err != nil {
+		return nil, err
+	}
+
 	var migr *Migration
 
 	if targetVersion >= int(version) {
