@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"fmt"
+	"math"
 	nurl "net/url"
 	"strings"
 )
@@ -60,4 +61,13 @@ func FilterCustomQuery(u *nurl.URL) *nurl.URL {
 	}
 	ux.RawQuery = vx.Encode()
 	return &ux
+}
+
+// checkVersion returns an error if version does not fit in an int, which
+// is how versions are passed to the database drivers.
+func checkVersion(version uint) error {
+	if version > math.MaxInt {
+		return fmt.Errorf("migration version %d: %w", version, ErrVersionTooLarge)
+	}
+	return nil
 }
