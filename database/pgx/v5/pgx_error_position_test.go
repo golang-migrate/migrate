@@ -18,7 +18,7 @@ import (
 type execErrConnector struct{ err error }
 
 func (c execErrConnector) Connect(context.Context) (sqldriver.Conn, error) {
-	return execErrConn{err: c.err}, nil
+	return execErrConn(c), nil
 }
 
 func (c execErrConnector) Driver() sqldriver.Driver { return execErrDriver{} }
