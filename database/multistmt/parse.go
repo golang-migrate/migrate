@@ -18,14 +18,15 @@ type Handler func(migration []byte) bool
 func splitWithDelimiter(delimiter []byte) func(d []byte, atEOF bool) (int, []byte, error) {
 	return func(d []byte, atEOF bool) (int, []byte, error) {
 		// SplitFunc inspired by bufio.ScanLines() implementation
-		if atEOF {
-			if len(d) == 0 {
-				return 0, nil, nil
-			}
-			return len(d), d, nil
+		if atEOF && len(d) == 0 {
+			return 0, nil, nil
 		}
+		// A reader may return data and EOF together, so split buffered delimiters first.
 		if i := bytes.Index(d, delimiter); i >= 0 {
 			return i + len(delimiter), d[:i+len(delimiter)], nil
+		}
+		if atEOF {
+			return len(d), d, nil
 		}
 		return 0, nil, nil
 	}

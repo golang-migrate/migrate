@@ -3,6 +3,7 @@ package multistmt_test
 import (
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 
@@ -54,4 +55,43 @@ func TestParseDiscontinue(t *testing.T) {
 	})
 	assert.Nil(t, err)
 	assert.Equal(t, expected, stmts)
+}
+
+func TestParseDataAndEOF(t *testing.T) {
+	tests := []struct {
+		name      string
+		input     string
+		delimiter string
+		expected  []string
+	}{
+		{"empty", "", ";", []string{}},
+		{"empty input and delimiter", "", "", []string{}},
+		{"no delimiter", "SELECT 1", ";", []string{"SELECT 1"}},
+		{"trailing delimiter", "SELECT 1;SELECT 2;", ";", []string{"SELECT 1;", "SELECT 2;"}},
+		{"no trailing delimiter", "SELECT 1;SELECT 2", ";", []string{"SELECT 1;", "SELECT 2"}},
+		{"multiple byte delimiter", "one@@two@@three", "@@", []string{"one@@", "two@@", "three"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			statements := make([]string, 0)
+			reader := iotest.DataErrReader(strings.NewReader(tt.input))
+			err := multistmt.Parse(reader, []byte(tt.delimiter), maxMigrationSize, func(b []byte) bool {
+				statements = append(statements, string(b))
+				return true
+			})
+			assert.NoError(t, err)
+			assert.Equal(t, tt.expected, statements)
+		})
+	}
+}
+
+func TestParseDataAndEOFDiscontinue(t *testing.T) {
+	var statements []string
+	reader := iotest.DataErrReader(strings.NewReader("SELECT 1;SELECT 2;"))
+	err := multistmt.Parse(reader, []byte(";"), maxMigrationSize, func(b []byte) bool {
+		statements = append(statements, string(b))
+		return false
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"SELECT 1;"}, statements)
 }
