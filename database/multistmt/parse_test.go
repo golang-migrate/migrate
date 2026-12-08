@@ -66,6 +66,7 @@ func TestParseDataAndEOF(t *testing.T) {
 	}{
 		{"empty", "", ";", []string{}},
 		{"empty input and delimiter", "", "", []string{}},
+		{"non-empty input and empty delimiter", "SELECT 1", "", []string{"SELECT 1"}},
 		{"no delimiter", "SELECT 1", ";", []string{"SELECT 1"}},
 		{"trailing delimiter", "SELECT 1;SELECT 2;", ";", []string{"SELECT 1;", "SELECT 2;"}},
 		{"no trailing delimiter", "SELECT 1;SELECT 2", ";", []string{"SELECT 1;", "SELECT 2"}},

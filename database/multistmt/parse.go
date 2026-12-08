@@ -22,8 +22,10 @@ func splitWithDelimiter(delimiter []byte) func(d []byte, atEOF bool) (int, []byt
 			return 0, nil, nil
 		}
 		// A reader may return data and EOF together, so split buffered delimiters first.
-		if i := bytes.Index(d, delimiter); i >= 0 {
-			return i + len(delimiter), d[:i+len(delimiter)], nil
+		if len(delimiter) > 0 {
+			if i := bytes.Index(d, delimiter); i >= 0 {
+				return i + len(delimiter), d[:i+len(delimiter)], nil
+			}
 		}
 		if atEOF {
 			return len(d), d, nil
