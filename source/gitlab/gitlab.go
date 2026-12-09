@@ -134,6 +134,9 @@ func (g *Gitlab) readDirectory() error {
 	}
 
 	for i := range nodes {
+		if nodes[i].Type != "blob" {
+			continue
+		}
 		m, err := g.nodeToMigration(nodes[i])
 		if err != nil {
 			continue
