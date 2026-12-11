@@ -107,6 +107,9 @@ func (b *Bitbucket) readDirectory() error {
 	}
 
 	for _, fi := range dirContents {
+		if fi.Type != "commit_file" {
+			continue
+		}
 
 		m, err := source.DefaultParse(filepath.Base(fi.Path))
 		if err != nil {
