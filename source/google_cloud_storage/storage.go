@@ -33,9 +33,14 @@ func (g *gcs) Open(folder string) (source.Driver, error) {
 	if err != nil {
 		return nil, err
 	}
+	prefix := strings.Trim(u.Path, "/")
+	if prefix != "" {
+		prefix += "/"
+	}
+
 	driver := gcs{
 		bucket:     client.Bucket(u.Host),
-		prefix:     strings.Trim(u.Path, "/") + "/",
+		prefix:     prefix,
 		migrations: source.NewMigrations(),
 	}
 	err = driver.loadMigrations()
