@@ -7,11 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-
-	"github.com/ktrysmt/go-bitbucket"
 	"testing"
 
 	st "github.com/golang-migrate/migrate/v4/source/testing"
+	"github.com/ktrysmt/go-bitbucket"
 )
 
 var BitbucketTestSecret = "" // username:password
