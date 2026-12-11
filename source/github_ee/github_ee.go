@@ -50,7 +50,7 @@ func (g *GithubEE) Open(url string) (source.Driver, error) {
 
 	pe := strings.Split(strings.Trim(u.Path, "/"), "/")
 
-	if len(pe) < 1 {
+	if len(pe) < 2 || pe[1] == "" {
 		return nil, gh.ErrInvalidRepo
 	}
 
