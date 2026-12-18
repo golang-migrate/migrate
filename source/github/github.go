@@ -122,6 +122,9 @@ func (g *Github) readDirectory() error {
 	}
 
 	for _, fi := range dirContents {
+		if fi.GetType() == "dir" {
+			continue
+		}
 		m, err := source.DefaultParse(*fi.Name)
 		if err != nil {
 			continue // ignore files that we can't parse
