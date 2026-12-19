@@ -286,7 +286,14 @@ func (p *Postgres) runStatement(statement []byte) error {
 			var line uint
 			var col uint
 			var lineColOK bool
-			line, col, lineColOK = computeLineFromPos(query, int(pgErr.Position))
+			// Position is 1-based and is 0 when the server did not report one,
+			// which is the case for every error that is not tied to a spot in
+			// the statement (unique violations, deadlocks, permission denied,
+			// ...). Only compute a line and column when there is a position,
+			// as the lib/pq based drivers do.
+			if pgErr.Position > 0 {
+				line, col, lineColOK = computeLineFromPos(query, int(pgErr.Position))
+			}
 			message := fmt.Sprintf("migration failed: %s", pgErr.Message)
 			if lineColOK {
 				message = fmt.Sprintf("%s (column %d)", message, col)
