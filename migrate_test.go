@@ -6,10 +6,12 @@ import (
 	"errors"
 	"io"
 	"log"
+	"math"
 	"os"
 	"strings"
 	"testing"
 
+	"github.com/golang-migrate/migrate/v4/database"
 	dStub "github.com/golang-migrate/migrate/v4/database/stub"
 	"github.com/golang-migrate/migrate/v4/source"
 	sStub "github.com/golang-migrate/migrate/v4/source/stub"
@@ -1407,5 +1409,51 @@ func equalDbSeq(t *testing.T, i int, expected migrationSequence, got *dStub.Stub
 	bs := expected.bodySequence()
 	if !got.EqualSequence(bs) {
 		t.Fatalf("\nexpected sequence %v,\ngot               %v, in %v", bs, got.MigrationSequence, i)
+	}
+}
+
+func TestVersionTooLarge(t *testing.T) {
+	// A version that doesn't fit in an int, like a timestamp version on a
+	// 32-bit platform, must fail with an error instead of panicking.
+	tooLarge := uint(math.MaxInt) + 1
+	migrations := source.NewMigrations()
+	migrations.Append(&source.Migration{Version: 1, Direction: source.Up, Identifier: "CREATE 1"})
+	migrations.Append(&source.Migration{Version: tooLarge, Direction: source.Up, Identifier: "CREATE TOO LARGE"})
+
+	for _, tc := range []struct {
+		name        string
+		run         func(m *Migrate) error
+		wantVersion int
+	}{
+		{name: "Up", run: func(m *Migrate) error { return m.Up() }, wantVersion: 1},
+		{name: "Steps", run: func(m *Migrate) error { return m.Steps(2) }, wantVersion: 1},
+		{name: "Migrate", run: func(m *Migrate) error { return m.Migrate(tooLarge) }, wantVersion: database.NilVersion},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := New("stub://", "stub://")
+			m.sourceDrv.(*sStub.Stub).Migrations = migrations
+			dbDrv := m.databaseDrv.(*dStub.Stub)
+
+			err := tc.run(m)
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+			if !errors.Is(err, ErrVersionTooLarge) {
+				t.Fatalf("expected ErrVersionTooLarge, got %v", err)
+			}
+			// Nothing past the last version that fits may have run.
+			for _, migr := range dbDrv.MigrationSequence {
+				if migr == "CREATE TOO LARGE" {
+					t.Fatalf("migration with a too large version was run: %v", dbDrv.MigrationSequence)
+				}
+			}
+			version, dirty, err := dbDrv.Version()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if version != tc.wantVersion || dirty {
+				t.Fatalf("expected version %d, not dirty, got %d, dirty %v", tc.wantVersion, version, dirty)
+			}
+		})
 	}
 }
