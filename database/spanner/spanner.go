@@ -332,7 +332,7 @@ func (s *Spanner) ensureVersionTable() (err error) {
 func cleanStatements(migration []byte) ([]string, error) {
 	// The Spanner GCP backend does not yet support comments for the UpdateDatabaseDdl RPC
 	// (see https://issuetracker.google.com/issues/159730604) we use
-	// spansql to parse the DDL and output valid stamements without comments
+	// spansql to parse the DDL and output valid statements without comments
 	ddl, err := spansql.ParseDDL("", string(migration))
 	if err != nil {
 		return nil, err
