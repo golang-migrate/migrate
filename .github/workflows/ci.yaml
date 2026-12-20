@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: lint
@@ -54,6 +57,8 @@ jobs:
     needs: [lint, test]
     runs-on: ubuntu-latest
     environment: GoReleaser
+    permissions:
+      contents: write
     # This job only runs when
     # 1. When the previous `lint` and `test` jobs has completed successfully
     # 2. When the repository is not a fork, i.e. it will only run on the official golang-migrate/migrate

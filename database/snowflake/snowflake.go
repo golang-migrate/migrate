@@ -185,8 +185,8 @@ func (p *Snowflake) Run(migration io.Reader) error {
 			var col uint
 			var lineColOK bool
 			if pgErr.Position != "" {
-				if pos, err := strconv.ParseUint(pgErr.Position, 10, 64); err == nil {
-					line, col, lineColOK = computeLineFromPos(query, int(pos))
+				if pos, err := strconv.Atoi(pgErr.Position); err == nil {
+					line, col, lineColOK = computeLineFromPos(query, pos)
 				}
 			}
 			message := fmt.Sprintf("migration failed: %s", pgErr.Message)
