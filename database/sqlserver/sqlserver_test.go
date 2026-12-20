@@ -215,7 +215,7 @@ func testErrorParsing(t *testing.T) {
 
 		wantErr := `migration failed: Unknown object type 'TABLEE' used in a CREATE, DROP, or ALTER statement. in line 1:` +
 			` CREATE TABLE foo (foo text); CREATE TABLEE bar (bar text); (details: mssql: Unknown object type ` +
-			`'TABLEE' used in a CREATE, DROP, or ALTER statement.)`
+			`'TABLEE' used in a CREATE, DROP, or ALTER statement. (343))`
 		if err := d.Run(strings.NewReader("CREATE TABLE foo (foo text); CREATE TABLEE bar (bar text);")); err == nil {
 			t.Fatal("expected err but got nil")
 		} else if err.Error() != wantErr {
@@ -310,6 +310,14 @@ func testOpenWithPasswordAndMSI(t *testing.T) {
 
 		dt.Test(t, d, []byte("SELECT 1"))
 	})
+}
+
+func TestOpenWithUnsupportedFedauth(t *testing.T) {
+	p := &SQLServer{}
+	_, err := p.Open("sqlserver://server:1433?database=master&fedauth=ActiveDirectoryBogus")
+	if err == nil {
+		t.Fatal("Open should fail with an unsupported fedauth value.")
+	}
 }
 
 func testMsiFalse(t *testing.T) {
