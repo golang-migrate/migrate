@@ -223,8 +223,8 @@ Database drivers: `+strings.Join(database.List(), ", ")+"\n", createUsage, gotoU
 			log.fatal("error: please specify version argument V")
 		}
 
-		v, err := strconv.ParseUint(gotoSet.Arg(0), 10, strconv.IntSize)
-		if err != nil {
+		v, err := strconv.Atoi(gotoSet.Arg(0))
+		if err != nil || v < 0 {
 			log.fatal("error: can't read version argument V")
 		}
 
