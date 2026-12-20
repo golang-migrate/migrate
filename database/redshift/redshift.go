@@ -177,7 +177,7 @@ func computeLineFromPos(s string, pos int) (line uint, col uint, ok bool) {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	// pg docs: pos uses index 1 for the first character, and positions are measured in characters not bytes
 	runes := []rune(s)
-	if pos > len(runes) {
+	if pos < 0 || pos > len(runes) {
 		return 0, 0, false
 	}
 	sel := runes[:pos]
