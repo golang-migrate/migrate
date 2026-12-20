@@ -77,7 +77,7 @@ Usage: migrate OPTIONS COMMAND [arg...]
 
 Options:
   -source          Location of the migrations (driver://url)
-  -path            Shorthand for -source=file://path
+  -path            Local migrations directory (no URL encoding)
   -database        Run migrations against this database (driver://url)
   -database-env    Read the database URL from the named environment variable
   -prefetch N      Number of migrations to load in advance before executing (default 10)

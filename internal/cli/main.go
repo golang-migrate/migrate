@@ -3,8 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -77,7 +79,7 @@ func Main(version string) {
 
 Options:
   -source          Location of the migrations (driver://url)
-  -path            Shorthand for -source=file://path
+  -path            Local migrations directory (no URL encoding)
   -database        Run migrations against this database (driver://url)
   -database-env    Read the database URL from the named environment variable
   -prefetch N      Number of migrations to load in advance before executing (default 10)
@@ -127,9 +129,18 @@ Database drivers: `+strings.Join(database.List(), ", ")+"\n", createUsage, gotoU
 		}
 	}
 
-	// translate -path into -source if given
 	if *sourcePtr == "" && *pathPtr != "" {
-		*sourcePtr = fmt.Sprintf("file://%v", *pathPtr)
+		path := *pathPtr
+		if !filepath.IsAbs(path) {
+			// Keep the first directory name out of the URL host.
+			var err error
+			path, err = filepath.Abs(path)
+			if err != nil {
+				log.fatalErr(err)
+			}
+		}
+		u := url.URL{Path: filepath.ToSlash(path)}
+		*sourcePtr = "file://" + u.EscapedPath()
 	}
 
 	// initialize migrate

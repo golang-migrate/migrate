@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"flag"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -66,6 +69,66 @@ func TestMainDatabaseEnv(t *testing.T) {
 			}
 			if strings.Contains(string(output), "test-password") {
 				t.Fatal("CLI output exposed the database password")
+			}
+		})
+	}
+}
+
+func TestMainPath(t *testing.T) {
+	// Run Main in a subprocess with the arguments after --.
+	if os.Getenv("MIGRATE_TEST_PATH") == "1" {
+		os.Args = append([]string{"migrate"}, flag.Args()...)
+		Main("test-version")
+		return
+	}
+
+	dir := t.TempDir()
+	// A truncated or decoded path can select a different, valid migration.
+	migrations := map[string]string{
+		"db":              "1_default.up.sql",
+		"db#2":            "1_billing.up.sql",
+		"db migrations":   "1_users.up.sql",
+		"db%20migrations": "1_literal.up.sql",
+	}
+	if runtime.GOOS != "windows" {
+		migrations["db?test"] = "1_test.up.sql"
+	}
+	for name, file := range migrations {
+		path := filepath.Join(dir, name)
+		if err := os.Mkdir(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, file), nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	tests := []struct {
+		name string
+		path string
+		args []string
+		want string
+	}{
+		{name: "space", path: "db migrations", want: "1/u users"},
+		{name: "fragment", path: "db#2", want: "1/u billing"},
+		{name: "query", path: "db?test", want: "1/u test"},
+		{name: "percent escape", path: "./db%20migrations", want: "1/u literal"},
+		{name: "absolute path", path: filepath.Join(dir, "db#2"), want: "1/u billing"},
+		{name: "explicit source", path: "db", args: []string{"-source", "file://./db%20migrations"}, want: "1/u users"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" && strings.Contains(tt.path, "?") {
+				t.Skip("Windows does not allow ? in directory names")
+			}
+			cmd := exec.Command(os.Args[0], "-test.run=^TestMainPath$", "--", "-path", tt.path)
+			cmd.Args = append(cmd.Args, tt.args...)
+			cmd.Args = append(cmd.Args, "-database", "stub://", "up")
+			cmd.Env = append(os.Environ(), "MIGRATE_TEST_PATH=1")
+			cmd.Dir = dir
+			output, err := cmd.CombinedOutput()
+			if err != nil || !strings.Contains(string(output), tt.want) {
+				t.Fatalf("migrate up: %v, output: %s, want %q", err, output, tt.want)
 			}
 		})
 	}
