@@ -118,13 +118,11 @@ func (p *Snowflake) Open(url string) (database.Driver, error) {
 	}
 
 	cfg := &sf.Config{
-		Account:  purl.Host,
-		User:     purl.User.Username(),
-		Password: password,
-		Database: database,
-		Schema:   schema,
-		// gosnowflake v2 disables OCSP revocation checks by default. Keep the
-		// v1 behaviour (fail-open checks); SF_DISABLE_OCSP_CHECKS=true opts out.
+		Account:      purl.Host,
+		User:         purl.User.Username(),
+		Password:     password,
+		Database:     database,
+		Schema:       schema,
 		OCSPFailOpen: sf.OCSPFailOpenTrue,
 	}
 
@@ -329,8 +327,6 @@ func (p *Snowflake) Drop() (err error) {
 	if len(tableNames) > 0 {
 		// delete one by one ...
 		for _, t := range tableNames {
-			// Quote the name so tables created with quoted, case-sensitive
-			// names (such as "schema_migrations") are dropped too.
 			query = `DROP TABLE IF EXISTS ` + pq.QuoteIdentifier(t) + ` CASCADE`
 			if _, err := p.conn.ExecContext(context.Background(), query); err != nil {
 				return &database.Error{OrigErr: err, Query: []byte(query)}
