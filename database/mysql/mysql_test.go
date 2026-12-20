@@ -169,8 +169,11 @@ func TestDropViews(t *testing.T) {
 			}
 		}()
 
-		if err := d.Run(strings.NewReader("CREATE TABLE foo (id INT); CREATE VIEW foo_view AS SELECT id FROM foo;")); err != nil {
-			t.Fatal(err)
+		// one statement per Run: the connection does not enable multiStatements
+		for _, stmt := range []string{"CREATE TABLE foo (id INT)", "CREATE VIEW foo_view AS SELECT id FROM foo"} {
+			if err := d.Run(strings.NewReader(stmt)); err != nil {
+				t.Fatal(err)
+			}
 		}
 
 		if err := d.Drop(); err != nil {
