@@ -13,7 +13,7 @@ import (
 
 	"github.com/golang-migrate/migrate/v4/database"
 	"github.com/lib/pq"
-	sf "github.com/snowflakedb/gosnowflake"
+	sf "github.com/snowflakedb/gosnowflake/v2"
 )
 
 func init() {
@@ -123,6 +123,9 @@ func (p *Snowflake) Open(url string) (database.Driver, error) {
 		Password: password,
 		Database: database,
 		Schema:   schema,
+		// gosnowflake v2 disables OCSP revocation checks by default. Keep the
+		// v1 behaviour (fail-open checks); SF_DISABLE_OCSP_CHECKS=true opts out.
+		OCSPFailOpen: sf.OCSPFailOpenTrue,
 	}
 
 	dsn, err := sf.DSN(cfg)
