@@ -213,7 +213,7 @@ func (d *DockerContainer) portMapping(selectFirst bool, cPort int) (hostIP strin
 		}
 		if len(bindings) > 0 {
 			binding := bindings[0]
-			hostPortUint, err := strconv.ParseUint(binding.HostPort, 10, 64)
+			hostPortUint, err := strconv.ParseUint(binding.HostPort, 10, 16)
 			if err != nil {
 				return "", 0, err
 			}

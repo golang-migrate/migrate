@@ -356,6 +356,9 @@ func Test_computeLineFromPos(t *testing.T) {
 		{
 			18, 0, 0, "SELECT *\nFROM foo", false, // invalid position
 		},
+		{
+			-1, 0, 0, "SELECT *\nFROM foo", false, // negative position
+		},
 	}
 	for i, tc := range testcases {
 		t.Run("tc"+strconv.Itoa(i), func(t *testing.T) {

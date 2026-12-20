@@ -185,8 +185,8 @@ func (p *Snowflake) Run(migration io.Reader) error {
 			var col uint
 			var lineColOK bool
 			if pgErr.Position != "" {
-				if pos, err := strconv.ParseUint(pgErr.Position, 10, 64); err == nil {
-					line, col, lineColOK = computeLineFromPos(query, int(pos))
+				if pos, err := strconv.Atoi(pgErr.Position); err == nil {
+					line, col, lineColOK = computeLineFromPos(query, pos)
 				}
 			}
 			message := fmt.Sprintf("migration failed: %s", pgErr.Message)
@@ -209,7 +209,7 @@ func computeLineFromPos(s string, pos int) (line uint, col uint, ok bool) {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	// pg docs: pos uses index 1 for the first character, and positions are measured in characters not bytes
 	runes := []rune(s)
-	if pos > len(runes) {
+	if pos < 0 || pos > len(runes) {
 		return 0, 0, false
 	}
 	sel := runes[:pos]

@@ -150,7 +150,7 @@ func (g *Gitlab) readDirectory() error {
 func (g *Gitlab) nodeToMigration(node *gitlab.TreeNode) (*source.Migration, error) {
 	m := source.Regex.FindStringSubmatch(node.Name)
 	if len(m) == 5 {
-		versionUint64, err := strconv.ParseUint(m[1], 10, 64)
+		versionUint64, err := strconv.ParseUint(m[1], 10, strconv.IntSize)
 		if err != nil {
 			return nil, err
 		}

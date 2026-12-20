@@ -237,11 +237,11 @@ func numDownMigrationsFromArgs(applyAll bool, args []string) (int, bool, error) 
 		return -1, true, nil
 	case 1:
 		downValue := args[0]
-		n, err := strconv.ParseUint(downValue, 10, 64)
-		if err != nil {
+		n, err := strconv.Atoi(downValue)
+		if err != nil || n < 0 {
 			return 0, false, errors.New("can't read limit argument N")
 		}
-		return int(n), false, nil
+		return n, false, nil
 	default:
 		return 0, false, errors.New("too many arguments")
 	}
