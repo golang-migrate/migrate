@@ -13,7 +13,7 @@ import (
 
 	"github.com/golang-migrate/migrate/v4/database"
 	"github.com/lib/pq"
-	sf "github.com/snowflakedb/gosnowflake"
+	sf "github.com/snowflakedb/gosnowflake/v2"
 )
 
 func init() {
@@ -118,11 +118,12 @@ func (p *Snowflake) Open(url string) (database.Driver, error) {
 	}
 
 	cfg := &sf.Config{
-		Account:  purl.Host,
-		User:     purl.User.Username(),
-		Password: password,
-		Database: database,
-		Schema:   schema,
+		Account:      purl.Host,
+		User:         purl.User.Username(),
+		Password:     password,
+		Database:     database,
+		Schema:       schema,
+		OCSPFailOpen: sf.OCSPFailOpenTrue,
 	}
 
 	dsn, err := sf.DSN(cfg)
@@ -326,7 +327,7 @@ func (p *Snowflake) Drop() (err error) {
 	if len(tableNames) > 0 {
 		// delete one by one ...
 		for _, t := range tableNames {
-			query = `DROP TABLE IF EXISTS ` + t + ` CASCADE`
+			query = `DROP TABLE IF EXISTS ` + pq.QuoteIdentifier(t) + ` CASCADE`
 			if _, err := p.conn.ExecContext(context.Background(), query); err != nil {
 				return &database.Error{OrigErr: err, Query: []byte(query)}
 			}
