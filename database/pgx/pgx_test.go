@@ -130,6 +130,32 @@ func TestMigrate(t *testing.T) {
 	})
 }
 
+// The pgx and pgx5 schemes must both resolve to this driver.
+func TestMigrateScheme(t *testing.T) {
+	for _, scheme := range []string{"pgx", "pgx5"} {
+		t.Run(scheme, func(t *testing.T) {
+			dktesting.ParallelTest(t, specs, func(t *testing.T, c dktesting.ContainerInfo) {
+				ip, port, err := c.FirstPort()
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				addr := strings.Replace(pgConnectionString(ip, port), "postgres://", scheme+"://", 1)
+				m, err := migrate.New("file://./examples/migrations", addr)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() {
+					if srcErr, dbErr := m.Close(); srcErr != nil || dbErr != nil {
+						t.Error(srcErr, dbErr)
+					}
+				}()
+				dt.TestMigrate(t, m)
+			})
+		})
+	}
+}
+
 func TestMigrateLockTable(t *testing.T) {
 	dktesting.ParallelTest(t, specs, func(t *testing.T, c dktesting.ContainerInfo) {
 		ip, port, err := c.FirstPort()

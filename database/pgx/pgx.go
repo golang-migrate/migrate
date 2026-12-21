@@ -18,9 +18,9 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
 	"github.com/golang-migrate/migrate/v4/database/multistmt"
-	"github.com/jackc/pgconn"
 	"github.com/jackc/pgerrcode"
-	_ "github.com/jackc/pgx/v4/stdlib"
+	"github.com/jackc/pgx/v5/pgconn"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/lib/pq"
 )
 
@@ -32,7 +32,8 @@ const (
 func init() {
 	db := Postgres{}
 	database.Register("pgx", &db)
-	database.Register("pgx4", &db)
+	// pgx5 is kept so URLs written for the removed database/pgx/v5 package keep working.
+	database.Register("pgx5", &db)
 }
 
 var (
@@ -171,7 +172,7 @@ func (p *Postgres) Open(url string) (database.Driver, error) {
 	// i.e. pgx://user:password@host:port/db => postgres://user:password@host:port/db
 	purl.Scheme = "postgres"
 
-	db, err := sql.Open("pgx/v4", migrate.FilterCustomQuery(purl).String())
+	db, err := sql.Open("pgx/v5", migrate.FilterCustomQuery(purl).String())
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +392,8 @@ func (p *Postgres) runStatement(statement []byte) error {
 	}
 	if _, err := p.conn.ExecContext(ctx, query); err != nil {
 
-		if pgErr, ok := err.(*pgconn.PgError); ok {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
 			var line uint
 			var col uint
 			var lineColOK bool
@@ -487,7 +489,8 @@ func (p *Postgres) Version() (version int, dirty bool, err error) {
 		return database.NilVersion, false, nil
 
 	case err != nil:
-		if e, ok := err.(*pgconn.PgError); ok {
+		var e *pgconn.PgError
+		if errors.As(err, &e) {
 			if e.SQLState() == pgerrcode.UndefinedTable {
 				return database.NilVersion, false, nil
 			}
