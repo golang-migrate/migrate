@@ -76,7 +76,11 @@ Again, it should create for us two migrations files:
 - 000002_add_mood_to_users.down.sql
 - 000002_add_mood_to_users.up.sql
 
-In Postgres, when we want our queries to be done in a transaction, we need to wrap it with `BEGIN` and `COMMIT` commands.
+By default, migrate sends a whole migration file to Postgres in a single `Exec`, and Postgres runs multiple statements
+sent that way inside one implicit transaction. So the migration below would be atomic even without `BEGIN` and `COMMIT`.
+Writing them out makes the transaction explicit, and it is required when multi-statement mode is on
+(`x-multi-statement=true`): that mode sends each statement on its own, so without `BEGIN` and `COMMIT` a failure
+partway through leaves the earlier statements applied.
 In our example, we are going to add a column to our database that can only accept enumerable values or NULL.
 Migration up:
 ```sql
