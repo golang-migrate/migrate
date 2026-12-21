@@ -17,6 +17,6 @@ These are read by the [gosnowflake](https://github.com/snowflakedb/gosnowflake) 
 
 | Variable | Description |
 |----------|-------------|
-| `SF_DISABLE_OCSP_CHECKS` | Set to `true` to turn off OCSP certificate revocation checks. When you connect with a `snowflake://` URL they are on (fail-open) by default. With `WithInstance`, the connection's own settings apply: gosnowflake v2 leaves the checks off unless the DSN sets `ocspFailOpen=true` (or `Config.OCSPFailOpen = sf.OCSPFailOpenTrue`), or `SF_DISABLE_OCSP_CHECKS=false` is set. |
-| `SF_DISABLE_MINICORE` | Set to `true` to stop the driver from writing a native helper library to the temp directory and loading it. On Windows (amd64, arm64) it is loaded even without cgo, including in release binaries. On Linux and macOS it is only loaded in builds with cgo enabled. |
+| `SF_DISABLE_OCSP_CHECKS` | Set to `true` to turn off OCSP certificate revocation checks. With a `snowflake://` URL the checks are on (fail-open) by default. With `WithInstance`, your connection's own OCSP settings apply, and the variable has no effect in fail-closed mode. |
+| `SF_DISABLE_MINICORE` | Set to `true` to stop the driver from writing a native helper library to the temp directory and loading it. Windows builds load it even without cgo; Linux and macOS builds only load it with cgo enabled. |
 | `SNOWFLAKE_DISABLE_PLATFORM_DETECTION` | Set to `true` to stop the driver from probing cloud metadata endpoints at login to report the platform in its telemetry. |
