@@ -18,8 +18,8 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
 	"github.com/golang-migrate/migrate/v4/database/multistmt"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/lib/pq"
 )
@@ -32,8 +32,7 @@ const (
 func init() {
 	db := Postgres{}
 	database.Register("pgx", &db)
-	// pgx4 and pgx5 are kept for backwards compatibility. Both use pgx/v5.
-	database.Register("pgx4", &db)
+	// pgx5 is kept so URLs written for the removed database/pgx/v5 package keep working.
 	database.Register("pgx5", &db)
 }
 

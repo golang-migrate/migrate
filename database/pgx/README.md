@@ -4,12 +4,12 @@ This package uses [pgx/v5](https://pkg.go.dev/github.com/jackc/pgx/v5).
 
 `pgx://user:password@host:port/dbname?query`
 
-The `pgx4://` and `pgx5://` schemes are accepted as aliases of `pgx://` and also use pgx/v5.
+The `pgx5://` scheme is accepted as an alias of `pgx://`. The `pgx4://` scheme has been removed; use `pgx://` instead.
 
 > **Upgrading from the pgx/v4 backend:** pgx/v4 is end-of-life and has unpatched security advisories, so this
 > package moved to pgx/v5. URL query options handled by migrate (`x-*`) and standard libpq options are unchanged.
 > pgx-specific connection options follow pgx/v5 (for example `prefer_simple_protocol` was replaced by
-> `default_query_exec_mode`). The `database/pgx/v5` package is deprecated and now aliases this package.
+> `default_query_exec_mode`). The `database/pgx/v5` package has been removed: import `database/pgx` instead (build tag `pgx` instead of `pgx5`).
 
 | URL Query  | WithInstance Config | Description |
 |------------|---------------------|-------------|
