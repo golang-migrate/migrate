@@ -7,6 +7,7 @@ package migrate
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"sync"
 	"time"
@@ -234,6 +235,15 @@ func (m *Migrate) Migrate(version uint) error {
 func (m *Migrate) Steps(n int) error {
 	if n == 0 {
 		return ErrNoChange
+	}
+
+	if n == math.MinInt {
+		// -n below would overflow back to math.MinInt and readDown
+		// would see a negative limit, apply nothing and report
+		// success. Clamp to the largest step count that negates
+		// safely; readDown then migrates all the way down and
+		// reports the shortfall like any other oversized count.
+		n = -math.MaxInt
 	}
 
 	if err := m.lock(); err != nil {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -761,6 +762,27 @@ func TestStepsDirty(t *testing.T) {
 	err := m.Steps(1)
 	if _, ok := err.(ErrDirty); !ok {
 		t.Fatalf("expected ErrDirty, got %v", err)
+	}
+}
+
+func TestStepsMinInt(t *testing.T) {
+	m, _ := New("stub://", "stub://")
+	m.sourceDrv.(*sStub.Stub).Migrations = sourceStubMigrations
+
+	if err := m.Up(); err != nil {
+		t.Fatal(err)
+	}
+
+	// -math.MinInt overflows back to math.MinInt, so Steps must not
+	// hand readDown a negative limit: that used to apply nothing and
+	// still return nil. Like any other oversized step count, it should
+	// migrate all the way down and report the shortfall.
+	err := m.Steps(math.MinInt)
+	if _, ok := err.(ErrShortLimit); !ok {
+		t.Fatalf("expected ErrShortLimit, got %v", err)
+	}
+	if _, _, err := m.Version(); err != ErrNilVersion {
+		t.Errorf("expected ErrNilVersion after migrating all the way down, got %v", err)
 	}
 }
 
