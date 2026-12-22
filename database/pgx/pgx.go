@@ -411,9 +411,8 @@ func (p *Postgres) runStatement(statement []byte) error {
 }
 
 func computeLineFromPos(s string, pos int) (line uint, col uint, ok bool) {
-	// replace crlf with lf
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	// pg docs: pos uses index 1 for the first character, and positions are measured in characters not bytes
+	// pg docs: pos uses index 1 for the first character, and positions are measured in characters not bytes.
+	// A \r before a \n is counted too, so CRLF line endings are kept as they are.
 	runes := []rune(s)
 	if pos > len(runes) {
 		return 0, 0, false
