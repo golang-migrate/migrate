@@ -708,6 +708,9 @@ func Test_computeLineFromPos(t *testing.T) {
 			17, 2, 8, "SELECT *\nFROM foo", true, // last character
 		},
 		{
+			32, 3, 19, "SELECT a,\nb,\nc FROM t WHERE zz zz\nAND y = 1", true, // error at the end of a line
+		},
+		{
 			18, 0, 0, "SELECT *\nFROM foo", false, // invalid position
 		},
 	}
@@ -727,16 +730,22 @@ func Test_computeLineFromPos(t *testing.T) {
 				}
 				t.Run(name, func(t *testing.T) {
 					input := tc.input
+					pos := tc.pos
 					if crlf {
 						input = strings.ReplaceAll(input, "\n", "\r\n")
+						// The server counts the \r of every line break before pos.
+						if pos > 0 {
+							runes := []rune(tc.input)
+							pos += strings.Count(string(runes[:min(pos-1, len(runes))]), "\n")
+						}
 					}
 					if nonASCII {
 						input = strings.ReplaceAll(input, "FROM", "FRÖM")
 					}
-					gotLine, gotCol, gotOK := computeLineFromPos(input, tc.pos)
+					gotLine, gotCol, gotOK := computeLineFromPos(input, pos)
 
 					if tc.wantOk {
-						t.Logf("pos %d, want %d:%d, %#v", tc.pos, tc.wantLine, tc.wantCol, input)
+						t.Logf("pos %d, want %d:%d, %#v", pos, tc.wantLine, tc.wantCol, input)
 					}
 
 					if gotOK != tc.wantOk {
