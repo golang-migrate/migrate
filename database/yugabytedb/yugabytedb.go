@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"regexp"
@@ -144,28 +145,36 @@ func (c *YugabyteDB) Open(dbURL string) (database.Driver, error) {
 		lockTable = DefaultLockTable
 	}
 
-	forceLockQuery := purl.Query().Get("x-force-lock")
-	forceLock, err := strconv.ParseBool(forceLockQuery)
-	if err != nil {
-		forceLock = false
+	forceLock := false
+	if forceLockQuery := purl.Query().Get("x-force-lock"); forceLockQuery != "" {
+		forceLock, err = strconv.ParseBool(forceLockQuery)
+		if err != nil {
+			return nil, fmt.Errorf("unable to parse option x-force-lock: %w", err)
+		}
 	}
 
-	maxIntervalStr := purl.Query().Get("x-max-retry-interval")
-	maxInterval, err := time.ParseDuration(maxIntervalStr)
-	if err != nil {
-		maxInterval = DefaultMaxRetryInterval
+	maxInterval := DefaultMaxRetryInterval
+	if maxIntervalStr := purl.Query().Get("x-max-retry-interval"); maxIntervalStr != "" {
+		maxInterval, err = time.ParseDuration(maxIntervalStr)
+		if err != nil {
+			return nil, fmt.Errorf("unable to parse option x-max-retry-interval: %w", err)
+		}
 	}
 
-	maxElapsedTimeStr := purl.Query().Get("x-max-retry-elapsed-time")
-	maxElapsedTime, err := time.ParseDuration(maxElapsedTimeStr)
-	if err != nil {
-		maxElapsedTime = DefaultMaxRetryElapsedTime
+	maxElapsedTime := DefaultMaxRetryElapsedTime
+	if maxElapsedTimeStr := purl.Query().Get("x-max-retry-elapsed-time"); maxElapsedTimeStr != "" {
+		maxElapsedTime, err = time.ParseDuration(maxElapsedTimeStr)
+		if err != nil {
+			return nil, fmt.Errorf("unable to parse option x-max-retry-elapsed-time: %w", err)
+		}
 	}
 
-	maxRetriesStr := purl.Query().Get("x-max-retries")
-	maxRetries, err := strconv.Atoi(maxRetriesStr)
-	if err != nil {
-		maxRetries = DefaultMaxRetries
+	maxRetries := DefaultMaxRetries
+	if maxRetriesStr := purl.Query().Get("x-max-retries"); maxRetriesStr != "" {
+		maxRetries, err = strconv.Atoi(maxRetriesStr)
+		if err != nil {
+			return nil, fmt.Errorf("unable to parse option x-max-retries: %w", err)
+		}
 	}
 
 	px, err := WithInstance(db, &Config{
