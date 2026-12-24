@@ -121,10 +121,12 @@ func (c *CockroachDb) Open(url string) (database.Driver, error) {
 		lockTable = DefaultLockTable
 	}
 
-	forceLockQuery := purl.Query().Get("x-force-lock")
-	forceLock, err := strconv.ParseBool(forceLockQuery)
-	if err != nil {
-		forceLock = false
+	forceLock := false
+	if forceLockQuery := purl.Query().Get("x-force-lock"); forceLockQuery != "" {
+		forceLock, err = strconv.ParseBool(forceLockQuery)
+		if err != nil {
+			return nil, fmt.Errorf("unable to parse option x-force-lock: %w", err)
+		}
 	}
 
 	px, err := WithInstance(db, &Config{
