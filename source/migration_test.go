@@ -1,6 +1,7 @@
 package source
 
 import (
+	"sync"
 	"testing"
 )
 
@@ -120,4 +121,34 @@ func benchmarkAppend(b *testing.B, n int) {
 			b.Fatal("expected first version")
 		}
 	}
+}
+
+func TestConcurrentReads(t *testing.T) {
+	const count = 100
+	m := NewMigrations()
+	for v := uint(count); v > 0; v-- {
+		if !m.Append(&Migration{Version: v, Direction: Up}) {
+			t.Fatalf("expected append version %d up to succeed", v)
+		}
+	}
+
+	// The first read builds the index, so all goroutines have to start reading at the same time.
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for range 8 {
+		wg.Go(func() {
+			<-start
+			if v, ok := m.First(); !ok || v != 1 {
+				t.Errorf("expected first version 1, got %v, %v", v, ok)
+			}
+			if v, ok := m.Next(50); !ok || v != 51 {
+				t.Errorf("expected next version after 50 to be 51, got %v, %v", v, ok)
+			}
+			if v, ok := m.Prev(50); !ok || v != 49 {
+				t.Errorf("expected previous version before 50 to be 49, got %v, %v", v, ok)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
 }
