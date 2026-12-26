@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/google/go-github/v39/github"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +12,7 @@ import (
 	"testing"
 
 	st "github.com/golang-migrate/migrate/v4/source/testing"
+	"github.com/google/go-github/v39/github"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -71,10 +71,11 @@ func TestReadFailedDownload(t *testing.T) {
 				w.WriteHeader(status)
 				return
 			}
-			json.NewEncoder(w).Encode([]map[string]string{
+			err := json.NewEncoder(w).Encode([]map[string]string{
 				{"type": "file", "name": "1_a.up.sql", "download_url": "http://" + r.Host + "/raw/1_a.up.sql"},
 				{"type": "file", "name": "1_a.down.sql", "download_url": "http://" + r.Host + "/raw/1_a.down.sql"},
 			})
+			assert.NoError(t, err)
 		}))
 
 		client := github.NewClient(nil)

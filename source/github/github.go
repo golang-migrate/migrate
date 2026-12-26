@@ -189,7 +189,7 @@ func (g *Github) download(name string) (io.ReadCloser, error) {
 		return nil, err
 	}
 	if resp != nil && resp.StatusCode != http.StatusOK {
-		r.Close()
+		_ = r.Close()
 		return nil, fmt.Errorf("download of %s failed: %s", name, resp.Status)
 	}
 	return r, nil
