@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database"
 	dt "github.com/golang-migrate/migrate/v4/database/testing"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	_ "modernc.org/sqlite"
@@ -130,4 +131,55 @@ func TestMigrateWithDirectoryNameContainsWhitespaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	dt.Test(t, d, []byte("CREATE TABLE t (Qty int, Name string);"))
+}
+
+func TestVersionReturnsReadError(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "sqlite.db")
+	p := &Sqlite{}
+	d, err := p.Open(fmt.Sprintf("sqlite://%s?_pragma=busy_timeout(0)", dbPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := d.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := d.SetVersion(3, false); err != nil {
+		t.Fatal(err)
+	}
+
+	// lock the database from another connection, so that the version can't be read
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if _, err := db.Exec("BEGIN EXCLUSIVE"); err != nil {
+		t.Fatal(err)
+	}
+	version, _, err := d.Version()
+	if assert.Error(t, err, "got version %d", version) {
+		assert.Contains(t, err.Error(), "database is locked")
+	}
+
+	if _, err := db.Exec("ROLLBACK"); err != nil {
+		t.Fatal(err)
+	}
+	version, _, err = d.Version()
+	assert.NoError(t, err)
+	assert.Equal(t, 3, version)
+
+	// a missing migrations table still means that there is no version
+	if err := d.Drop(); err != nil {
+		t.Fatal(err)
+	}
+	version, _, err = d.Version()
+	assert.NoError(t, err)
+	assert.Equal(t, database.NilVersion, version)
 }

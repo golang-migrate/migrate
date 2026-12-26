@@ -257,8 +257,17 @@ func (m *Sqlite) SetVersion(version int, dirty bool) error {
 func (m *Sqlite) Version() (version int, dirty bool, err error) {
 	query := "SELECT version, dirty FROM " + m.config.MigrationsTable + " LIMIT 1"
 	err = m.db.QueryRow(query).Scan(&version, &dirty)
-	if err != nil {
+	switch {
+	case err == sql.ErrNoRows:
 		return database.NilVersion, false, nil
+
+	case err != nil:
+		if strings.Contains(err.Error(), "no such table") {
+			return database.NilVersion, false, nil
+		}
+		return 0, false, &database.Error{OrigErr: err, Query: []byte(query)}
+
+	default:
+		return version, dirty, nil
 	}
-	return version, dirty, nil
 }
