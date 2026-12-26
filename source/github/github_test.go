@@ -2,8 +2,14 @@ package github
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"github.com/google/go-github/v39/github"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	st "github.com/golang-migrate/migrate/v4/source/testing"
@@ -56,4 +62,35 @@ func TestDefaultClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	assert.Equal(t, uint(1185749658), ver)
+}
+
+func TestReadFailedDownload(t *testing.T) {
+	for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/raw/") {
+				w.WriteHeader(status)
+				return
+			}
+			json.NewEncoder(w).Encode([]map[string]string{
+				{"type": "file", "name": "1_a.up.sql", "download_url": "http://" + r.Host + "/raw/1_a.up.sql"},
+				{"type": "file", "name": "1_a.down.sql", "download_url": "http://" + r.Host + "/raw/1_a.down.sql"},
+			})
+		}))
+
+		client := github.NewClient(nil)
+		client.BaseURL, _ = url.Parse(server.URL + "/")
+		d, err := WithInstance(client, &Config{Owner: "acme", Repo: "shop", Path: "migrations"})
+		assert.NoError(t, err)
+
+		r, _, err := d.ReadUp(1)
+		assert.Error(t, err)
+		assert.Nil(t, r)
+		assert.Contains(t, fmt.Sprint(err), "1_a.up.sql")
+
+		r, _, err = d.ReadDown(1)
+		assert.Error(t, err)
+		assert.Nil(t, r)
+		assert.Contains(t, fmt.Sprint(err), "1_a.down.sql")
+		server.Close()
+	}
 }

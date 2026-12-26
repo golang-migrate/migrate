@@ -174,18 +174,32 @@ func (g *Github) Next(version uint) (nextVersion uint, err error) {
 	}
 }
 
+// download fetches a migration file and fails when GitHub answers with
+// anything but 200, since DownloadContents can return a nil error together
+// with a failed response.
+func (g *Github) download(name string) (io.ReadCloser, error) {
+	r, resp, err := g.client.Repositories.DownloadContents(
+		context.Background(),
+		g.config.Owner,
+		g.config.Repo,
+		path.Join(g.config.Path, name),
+		g.options,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if resp != nil && resp.StatusCode != http.StatusOK {
+		r.Close()
+		return nil, fmt.Errorf("download of %s failed: %s", name, resp.Status)
+	}
+	return r, nil
+}
+
 func (g *Github) ReadUp(version uint) (r io.ReadCloser, identifier string, err error) {
 	g.ensureFields()
 
 	if m, ok := g.migrations.Up(version); ok {
-		r, _, err := g.client.Repositories.DownloadContents(
-			context.Background(),
-			g.config.Owner,
-			g.config.Repo,
-			path.Join(g.config.Path, m.Raw),
-			g.options,
-		)
-
+		r, err := g.download(m.Raw)
 		if err != nil {
 			return nil, "", err
 		}
@@ -198,14 +212,7 @@ func (g *Github) ReadDown(version uint) (r io.ReadCloser, identifier string, err
 	g.ensureFields()
 
 	if m, ok := g.migrations.Down(version); ok {
-		r, _, err := g.client.Repositories.DownloadContents(
-			context.Background(),
-			g.config.Owner,
-			g.config.Repo,
-			path.Join(g.config.Path, m.Raw),
-			g.options,
-		)
-
+		r, err := g.download(m.Raw)
 		if err != nil {
 			return nil, "", err
 		}
