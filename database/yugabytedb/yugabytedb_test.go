@@ -7,11 +7,13 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database"
 
 	_ "github.com/lib/pq"
 
@@ -122,6 +124,21 @@ func test(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Run("timestamp version", func(t *testing.T) {
+			if strconv.IntSize < 64 {
+				t.Skip("timestamp versions require a 64-bit int")
+			}
+			version := int64(20240918085430)
+			if err := d.SetVersion(int(version), false); err != nil {
+				t.Fatal(err)
+			}
+			if got, dirty, err := d.Version(); err != nil || int64(got) != version || dirty {
+				t.Fatalf("Version() = (%d, %t, %v), want (%d, false, nil)", got, dirty, err, version)
+			}
+			if err := d.SetVersion(database.NilVersion, false); err != nil {
+				t.Fatal(err)
+			}
+		})
 		dt.Test(t, d, []byte("SELECT 1"))
 	})
 }
