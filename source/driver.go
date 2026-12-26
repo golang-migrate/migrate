@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	nurl "net/url"
+	"strings"
 	"sync"
 )
 
@@ -95,6 +96,7 @@ func Open(url string) (Driver, error) {
 
 // Register globally registers a driver.
 func Register(name string, driver Driver) {
+	name = strings.ToLower(name)
 	driversMu.Lock()
 	defer driversMu.Unlock()
 	if driver == nil {
