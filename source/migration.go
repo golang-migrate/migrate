@@ -2,6 +2,7 @@ package source
 
 import (
 	"sort"
+	"sync"
 )
 
 // Direction is either up or down.
@@ -33,7 +34,10 @@ type Migration struct {
 
 // Migrations wraps Migration and has an internal index
 // to keep track of Migration order.
+// Once all migrations are appended, it is safe for concurrent use.
 type Migrations struct {
+	// indexMu makes sure that only one of the concurrent readers builds the index.
+	indexMu    sync.Mutex
 	index      uintSlice
 	dirty      bool
 	migrations map[uint]map[Direction]*Migration
@@ -78,6 +82,8 @@ func (i *Migrations) buildIndex() {
 }
 
 func (i *Migrations) ensureIndex() {
+	i.indexMu.Lock()
+	defer i.indexMu.Unlock()
 	if i.dirty {
 		i.buildIndex()
 	}
