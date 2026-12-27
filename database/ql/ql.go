@@ -205,6 +205,9 @@ func (m *Ql) SetVersion(version int, dirty bool) error {
 
 	query := "TRUNCATE TABLE " + m.config.MigrationsTable
 	if _, err := tx.Exec(query); err != nil {
+		if errRollback := tx.Rollback(); errRollback != nil {
+			err = errors.Join(err, errRollback)
+		}
 		return &database.Error{OrigErr: err, Query: []byte(query)}
 	}
 
