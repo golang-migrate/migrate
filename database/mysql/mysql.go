@@ -249,6 +249,9 @@ func (m *Mysql) Open(url string) (database.Driver, error) {
 		if err != nil {
 			return nil, fmt.Errorf("could not parse x-statement-timeout as float: %w", err)
 		}
+		if statementTimeout < 0 {
+			return nil, fmt.Errorf("x-statement-timeout must not be negative: %d", statementTimeout)
+		}
 	}
 
 	db, err := sql.Open("mysql", config.FormatDSN())

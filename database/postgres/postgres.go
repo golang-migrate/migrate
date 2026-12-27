@@ -179,6 +179,9 @@ func (p *Postgres) Open(url string) (database.Driver, error) {
 		if err != nil {
 			return nil, err
 		}
+		if statementTimeout < 0 {
+			return nil, fmt.Errorf("x-statement-timeout must not be negative: %d", statementTimeout)
+		}
 	}
 
 	multiStatementMaxSize := DefaultMultiStatementMaxSize
