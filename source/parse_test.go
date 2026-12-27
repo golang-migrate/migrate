@@ -90,6 +90,31 @@ func TestParse(t *testing.T) {
 			expectErr:       ErrParse,
 			expectMigration: nil,
 		},
+		{
+			name:            "1_create_users.up.sql.down.bak",
+			expectErr:       ErrParse,
+			expectMigration: nil,
+		},
+		{
+			name:            "1_create_users.up.",
+			expectErr:       ErrParse,
+			expectMigration: nil,
+		},
+		{
+			name:            "1_.up.sql",
+			expectErr:       ErrParse,
+			expectMigration: nil,
+		},
+		{
+			name:            "1_create.users.up.sql",
+			expectErr:       ErrParse,
+			expectMigration: nil,
+		},
+		{
+			name:            "1_create_users.up.sql.gz",
+			expectErr:       ErrParse,
+			expectMigration: nil,
+		},
 	}
 
 	for i, v := range tt {
