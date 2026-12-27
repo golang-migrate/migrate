@@ -171,7 +171,16 @@ func (c *CockroachDb) Lock() error {
 				return database.ErrLocked
 			}
 
+			// Close the rows before running the next statement on the same transaction.
+			if err := rows.Close(); err != nil {
+				return database.Error{OrigErr: err, Err: "failed to fetch migration lock", Query: []byte(query)}
+			}
+
 			query = "INSERT INTO " + c.config.LockTable + " (lock_id) VALUES ($1)"
+			if c.config.ForceLock {
+				// A stale lock row may still be present, so don't fail on the primary key.
+				query += " ON CONFLICT (lock_id) DO NOTHING"
+			}
 			if _, err := tx.Exec(query, aid); err != nil {
 				return database.Error{OrigErr: err, Err: "failed to set migration lock", Query: []byte(query)}
 			}
