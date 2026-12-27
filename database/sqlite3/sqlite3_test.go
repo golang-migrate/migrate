@@ -1,14 +1,18 @@
 package sqlite3
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database"
 	dt "github.com/golang-migrate/migrate/v4/database/testing"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	_ "github.com/mattn/go-sqlite3"
@@ -24,6 +28,36 @@ func Test(t *testing.T) {
 		t.Fatal(err)
 	}
 	dt.Test(t, d, []byte("CREATE TABLE t (Qty int, Name string);"))
+}
+
+func TestSetVersionRollbackOnDeleteError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sqlite3.db")
+	db, err := sql.Open("sqlite3", path+"?_busy_timeout=0")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+	db.SetMaxOpenConns(1)
+	driver, err := WithInstance(db, &Config{})
+	require.NoError(t, err)
+
+	// BEGIN IMMEDIATE holds the write lock so SetVersion fails on DELETE.
+	writer, err := sql.Open("sqlite3", path+"?_txlock=immediate")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, writer.Close()) })
+	tx, err := writer.BeginTx(t.Context(), nil)
+	require.NoError(t, err)
+	err = driver.SetVersion(1, false)
+	require.NoError(t, tx.Rollback())
+
+	var dbErr *database.Error
+	require.ErrorAs(t, err, &dbErr)
+	require.Equal(t, "DELETE FROM "+DefaultMigrationsTable, string(dbErr.Query))
+	require.ErrorContains(t, dbErr.OrigErr, "database is locked")
+
+	require.Zero(t, db.Stats().InUse)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	require.NoError(t, db.PingContext(ctx))
+	require.NoError(t, driver.SetVersion(1, false))
 }
 
 func TestMigrate(t *testing.T) {

@@ -1,12 +1,18 @@
 package ql
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database"
 	dt "github.com/golang-migrate/migrate/v4/database/testing"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	_ "modernc.org/ql/driver"
@@ -32,6 +38,32 @@ func Test(t *testing.T) {
 		}
 	}()
 	dt.Test(t, d, []byte("CREATE TABLE t (Qty int, Name string);"))
+}
+
+func TestSetVersionRollbackOnTruncateError(t *testing.T) {
+	db, err := sql.Open("ql", filepath.Join(t.TempDir(), "ql.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+	db.SetMaxOpenConns(1)
+	driver, err := WithInstance(db, &Config{})
+	require.NoError(t, err)
+
+	require.NoError(t, driver.Drop())
+	err = driver.SetVersion(1, false)
+
+	var dbErr *database.Error
+	require.ErrorAs(t, err, &dbErr)
+	require.Equal(t, "TRUNCATE TABLE "+DefaultMigrationsTable, string(dbErr.Query))
+	require.ErrorContains(t, dbErr.OrigErr, "does not exist")
+
+	require.Zero(t, db.Stats().InUse)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	require.NoError(t, db.PingContext(ctx))
+
+	driver, err = WithInstance(db, &Config{})
+	require.NoError(t, err)
+	require.NoError(t, driver.SetVersion(1, false))
 }
 
 func TestMigrate(t *testing.T) {
