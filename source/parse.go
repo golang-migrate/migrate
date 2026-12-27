@@ -19,7 +19,11 @@ var (
 //
 //	123_name.up.ext
 //	123_name.down.ext
-var Regex = regexp.MustCompile(`^([0-9]+)_(.*)\.(` + string(Down) + `|` + string(Up) + `)\.(.*)$`)
+//
+// The name and extension may not contain dots, so a backup file such as
+// 123_name.up.sql.down.bak is rejected instead of being read as a down
+// migration for version 123.
+var Regex = regexp.MustCompile(`^([0-9]+)_([^.]+)\.(` + string(Down) + `|` + string(Up) + `)\.([^.]+)$`)
 
 // Parse returns Migration for matching Regex pattern.
 func Parse(raw string) (*Migration, error) {
