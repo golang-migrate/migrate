@@ -344,7 +344,16 @@ Database drivers: `+strings.Join(database.List(), ", ")+"\n", createUsage, gotoU
 	case "force":
 		forceSet, helpPtr := newFlagSetWithHelp("force")
 
-		if err := forceSet.Parse(args); err != nil {
+		// V may be -1 (NilVersion), which the flag package would otherwise
+		// reject as an undefined flag, so stop flag parsing before a number.
+		forceArgs := args
+		if len(args) > 0 {
+			if _, err := strconv.Atoi(args[0]); err == nil {
+				forceArgs = append([]string{"--"}, args...)
+			}
+		}
+
+		if err := forceSet.Parse(forceArgs); err != nil {
 			log.fatalErr(err)
 		}
 
