@@ -180,7 +180,7 @@ func (p *Postgres) Open(url string) (database.Driver, error) {
 			return nil, err
 		}
 		if multiStatementMaxSize <= 0 {
-			multiStatementMaxSize = DefaultMultiStatementMaxSize
+			return nil, fmt.Errorf("x-multi-statement-max-size must be positive: %d", multiStatementMaxSize)
 		}
 	}
 
