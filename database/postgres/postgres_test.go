@@ -828,3 +828,15 @@ func Test_computeLineFromPos(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenRejectsNonPositiveMultiStatementMaxSize(t *testing.T) {
+	for _, tc := range []struct{ url, want string }{
+		{"postgres://localhost/db?sslmode=disable&x-multi-statement-max-size=0", "x-multi-statement-max-size"},
+		{"postgres://localhost/db?sslmode=disable&x-multi-statement-max-size=-5", "x-multi-statement-max-size"},
+	} {
+		_, err := (&Postgres{}).Open(tc.url)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("Open(%q) err = %v, want error mentioning %s", tc.url, err, tc.want)
+		}
+	}
+}
