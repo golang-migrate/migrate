@@ -1,0 +1,1 @@
+DROP MATERIALIZED VIEW fraud_alerts;
