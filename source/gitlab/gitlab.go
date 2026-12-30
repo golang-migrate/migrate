@@ -105,8 +105,9 @@ func (g *Gitlab) Open(url string) (source.Driver, error) {
 
 func WithInstance(client *gitlab.Client, config *Config) (source.Driver, error) {
 	gn := &Gitlab{
-		client:     client,
-		migrations: source.NewMigrations(),
+		client:      client,
+		listOptions: &gitlab.ListTreeOptions{},
+		migrations:  source.NewMigrations(),
 	}
 	if err := gn.readDirectory(); err != nil {
 		return nil, err
@@ -127,7 +128,8 @@ func (g *Gitlab) readDirectory() error {
 		}
 
 		nodes = append(nodes, n...)
-		if response.CurrentPage >= response.TotalPages {
+		// GitLab omits X-Total-Pages for large result sets.
+		if response.NextPage == 0 {
 			break
 		}
 		g.listOptions.Page = response.NextPage
