@@ -47,6 +47,14 @@ type Options struct {
 	Env map[string]string
 	// Cmd overrides the image's default command.
 	Cmd []string
+	// ExposedPorts lists container TCP ports to publish, for images that do
+	// not declare EXPOSE in their Dockerfile.
+	ExposedPorts []uint16
+	// ExtraHosts adds "host:ip" entries to the container's /etc/hosts, e.g.
+	// "host.docker.internal:host-gateway" to reach a server started by the test
+	// on the Docker host. Docker Desktop resolves host.docker.internal on its own,
+	// Linux needs this entry.
+	ExtraHosts []string
 	// PortRequired fails the run if the container publishes no ports.
 	PortRequired bool
 	// ReadyFunc reports whether the container is ready for tests. It is polled
@@ -57,6 +65,19 @@ type Options struct {
 	PullTimeout time.Duration
 	// Timeout bounds container start-up and the ready checks. Defaults to one minute.
 	Timeout time.Duration
+}
+
+func (o Options) exposedPorts() network.PortSet {
+	if len(o.ExposedPorts) == 0 {
+		return nil
+	}
+	set := network.PortSet{}
+	for _, n := range o.ExposedPorts {
+		if p, ok := network.PortFrom(n, network.TCP); ok {
+			set[p] = struct{}{}
+		}
+	}
+	return set
 }
 
 func (o Options) env() []string {
@@ -237,12 +258,13 @@ func pullOnce(dc *client.Client, imageName string, timeout time.Duration) error 
 func startContainer(ctx context.Context, dc *client.Client, imageName string, opts Options) (ContainerInfo, error) {
 	created, err := dc.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Config: &container.Config{
-			Image:  imageName,
-			Env:    opts.env(),
-			Cmd:    opts.Cmd,
-			Labels: map[string]string{containerLabel: "true"},
+			Image:        imageName,
+			Env:          opts.env(),
+			Cmd:          opts.Cmd,
+			ExposedPorts: opts.exposedPorts(),
+			Labels:       map[string]string{containerLabel: "true"},
 		},
-		HostConfig: &container.HostConfig{PublishAllPorts: true},
+		HostConfig: &container.HostConfig{PublishAllPorts: true, ExtraHosts: opts.ExtraHosts},
 	})
 	if err != nil {
 		return ContainerInfo{}, fmt.Errorf("creating container: %w", err)
