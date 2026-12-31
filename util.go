@@ -32,6 +32,9 @@ func NewMultiError(errs ...error) MultiError {
 func (m MultiError) Error() string {
 	var strs = make([]string, 0)
 	for _, e := range m.Errs {
+		if e == nil {
+			continue
+		}
 		if len(e.Error()) > 0 {
 			strs = append(strs, e.Error())
 		}
