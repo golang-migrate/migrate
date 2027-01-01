@@ -14,8 +14,9 @@
  
 Some more helpful commands:
 
-  * You can specify which database/ source tests to run:
-    `make test-short SOURCE='file go_bindata' DATABASE='postgres cassandra'`
+  * `make test-short` runs all packages. `SOURCE` and `DATABASE` select drivers for CLI builds.
+    To test specific drivers, pass their package paths to `go test`, for example
+    `go test -short ./source/file ./source/go_bindata ./database/sqlite`.
   * After `make test`, run `make html-coverage` which opens a shiny test coverage overview.
   * `make build-cli` builds the CLI in directory `cli/build/`.
   * `make list-external-deps` lists all external dependencies for each package
