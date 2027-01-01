@@ -11,6 +11,7 @@ This package is for [pgx/v5](https://pkg.go.dev/github.com/jackc/pgx/v5). A back
 | `x-statement-timeout` | `StatementTimeout` | Abort any statement that takes more than the specified number of milliseconds |
 | `x-multi-statement` | `MultiStatementEnabled` | Enable multi-statement execution (default: false) |
 | `x-multi-statement-max-size` | `MultiStatementMaxSize` | Maximum size of single statement in bytes (default: 10MB) |
+| `x-atomic-step` | `AtomicStep` | Run each marked migration file and its version write in one transaction (default: false). See [Atomic step](#atomic-step) |
 | `dbname` | `DatabaseName` | The name of the database to connect to |
 | `search_path` | | This variable specifies the order in which schemas are searched when an object is referenced by a simple name with no schema specified. |
 | `user` | | The user to sign in as |
@@ -39,3 +40,32 @@ In PostgreSQL running multiple SQL statements in one `Exec` executes them inside
 behavior is not desirable because some statements can be only run outside of transaction (e.g.
 `CREATE INDEX CONCURRENTLY`). If you want to use `CREATE INDEX CONCURRENTLY` without activating multi-statement mode
 you have to put such statements in a separate migration files.
+
+## Atomic step
+
+By default, migrate writes the version as dirty, runs the migration, and then writes the version as clean. A migration
+that fails, or a process that stops in between, leaves the database dirty.
+
+With `x-atomic-step=true`, a migration file can opt in to one transaction for all three steps. Put this comment alone on
+a line before the first statement:
+
+```sql
+-- migrate:atomic-step
+CREATE TABLE users (id bigint PRIMARY KEY);
+ALTER TABLE accounts ADD COLUMN user_id bigint REFERENCES users (id);
+```
+
+If a marked migration fails, PostgreSQL rolls back its changes and the version stays clean at the previous migration.
+Files without the marker run as before.
+
+* A marked file must not contain transaction control at the top level (`BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`,
+  `PREPARE TRANSACTION` and so on). migrate refuses such a file before it runs. `BEGIN ... END` inside a `DO` block or a
+  function body is fine.
+* Statements that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`, need a file without the marker.
+* `standard_conforming_strings` must be `on`, which is the PostgreSQL default.
+* `x-atomic-step` cannot be combined with `x-multi-statement`.
+* For marked files the database role also needs the `DELETE` privilege on the migrations table.
+* While the option is on, the dirty version of any file is written after the file has been read.
+* migrate only logs an error from the migration source while it reads a file. The driver then sees a shorter or empty
+  file, with or without this option, and records the version as clean if that part succeeds.
+* A marked file can be at most 64 MiB.
