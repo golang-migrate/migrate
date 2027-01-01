@@ -22,7 +22,7 @@ require (
 	github.com/ktrysmt/go-bitbucket v0.6.4
 	github.com/lib/pq v1.10.9
 	github.com/markbates/pkger v0.15.1
-	github.com/mattn/go-sqlite3 v1.14.22
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/microsoft/go-mssqldb v1.12.0
 	github.com/moby/moby/api v1.54.2
 	github.com/moby/moby/client v0.4.1
