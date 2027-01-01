@@ -11,6 +11,17 @@
 
 __Database migrations written in Go. Use as [CLI](#cli-usage) or import as [library](#use-in-your-go-project).__
 
+A migration is a versioned change to your application's database schema.
+For example, suppose your app now looks up users by email. You write an **up**
+migration to create an index on `users.email` and a **down** migration to
+drop that index if you need to roll back.
+
+Migrate tracks the schema version in each database. When you run `migrate up`,
+it applies pending migrations in order, so you can use the same files in
+development and production even if the two databases start at different versions.
+
+See [Getting started](GETTING_STARTED.md) for a working example and the [FAQ](FAQ.md) for common questions.
+
 * Migrate reads migrations from [sources](#migration-sources)
    and applies them in correct order to a [database](#databases).
 * Drivers are "dumb", migrate glues everything together and makes sure the logic is bulletproof.
