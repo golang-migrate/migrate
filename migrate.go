@@ -68,8 +68,9 @@ type Migrate struct {
 	GracefulStop chan bool
 	isLockedMu   *sync.Mutex
 
-	isGracefulStop bool
-	isLocked       bool
+	isGracefulStopMu sync.Mutex
+	isGracefulStop   bool
+	isLocked         bool
 
 	// PrefetchMigrations defaults to DefaultPrefetchMigrations,
 	// but can be set per Migrate instance.
@@ -813,6 +814,9 @@ func (m *Migrate) versionExists(version uint) (result error) {
 // because a stop signal was received on the GracefulStop channel.
 // Calls are cheap and this function is not blocking.
 func (m *Migrate) stop() bool {
+	m.isGracefulStopMu.Lock()
+	defer m.isGracefulStopMu.Unlock()
+
 	if m.isGracefulStop {
 		return true
 	}

@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	dStub "github.com/golang-migrate/migrate/v4/database/stub"
@@ -1407,5 +1408,177 @@ func equalDbSeq(t *testing.T, i int, expected migrationSequence, got *dStub.Stub
 	bs := expected.bodySequence()
 	if !got.EqualSequence(bs) {
 		t.Fatalf("\nexpected sequence %v,\ngot               %v, in %v", bs, got.MigrationSequence, i)
+	}
+}
+
+type gracefulStopSource struct {
+	*sStub.Stub
+	onNext func(version uint)
+}
+
+func (s *gracefulStopSource) Next(version uint) (uint, error) {
+	if s.onNext != nil {
+		s.onNext(version)
+	}
+	return s.Stub.Next(version)
+}
+
+type gracefulStopDB struct {
+	*dStub.Stub
+	onRun func()
+}
+
+func (d *gracefulStopDB) Run(migration io.Reader) error {
+	if err := d.Stub.Run(migration); err != nil {
+		return err
+	}
+	if d.onRun != nil {
+		d.onRun()
+	}
+	return nil
+}
+
+func newGracefulStopMigrations() *source.Migrations {
+	ms := source.NewMigrations()
+	ms.Append(&source.Migration{Version: 1, Direction: source.Up, Identifier: "CREATE 1"})
+	ms.Append(&source.Migration{Version: 2, Direction: source.Up, Identifier: ""})
+	ms.Append(&source.Migration{Version: 3, Direction: source.Up, Identifier: ""})
+	return ms
+}
+
+func TestGracefulStopConcurrentStop(t *testing.T) {
+	m, err := New("stub://", "stub://")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if m.stop() {
+		t.Fatal("expected stop() to return false before GracefulStop is signaled")
+	}
+
+	const goroutines = 8
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(goroutines)
+
+	results := make([]bool, goroutines)
+	for i := 0; i < goroutines; i++ {
+		idx := i
+		go func() {
+			defer wg.Done()
+			<-start
+			results[idx] = m.stop()
+		}()
+	}
+
+	m.GracefulStop <- true
+	close(start)
+	wg.Wait()
+
+	for i, r := range results {
+		if !r {
+			t.Errorf("goroutine %d: expected stop() to return true after GracefulStop was signaled", i)
+		}
+	}
+	if !m.stop() {
+		t.Fatal("expected subsequent stop() call to remain true")
+	}
+}
+
+func newGracefulStopHarness(t *testing.T) (*Migrate, *dStub.Stub) {
+	t.Helper()
+
+	baseSrc, err := sStub.WithInstance(&DummyInstance{srcDrvNameStub}, &sStub.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcStub := baseSrc.(*sStub.Stub)
+	srcStub.Migrations = newGracefulStopMigrations()
+
+	baseDB, err := dStub.WithInstance(&DummyInstance{dbDrvNameStub}, &dStub.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dbStub := baseDB.(*dStub.Stub)
+
+	reachedNext := make(chan struct{})
+	stopSent := make(chan struct{})
+	var reachedNextOnce sync.Once
+	var stopOnce sync.Once
+
+	var m *Migrate
+	srcDrv := &gracefulStopSource{
+		Stub: srcStub,
+		onNext: func(version uint) {
+			if version == 1 {
+				reachedNextOnce.Do(func() {
+					close(reachedNext)
+				})
+				<-stopSent
+			}
+		},
+	}
+	dbDrv := &gracefulStopDB{
+		Stub: dbStub,
+		onRun: func() {
+			stopOnce.Do(func() {
+				<-reachedNext
+				m.GracefulStop <- true
+				close(stopSent)
+			})
+		},
+	}
+
+	m, err = NewWithInstance(srcDrvNameStub, srcDrv, dbDrvNameStub, dbDrv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, dbStub
+}
+
+func TestGracefulStopUp(t *testing.T) {
+	m, dbStub := newGracefulStopHarness(t)
+
+	if err := m.Up(); err != nil {
+		t.Fatalf("expected nil error on graceful stop, got %v", err)
+	}
+
+	v, dirty, err := m.Version()
+	if err != nil {
+		t.Fatalf("expected version 1 after graceful stop, got err %v", err)
+	}
+	if v != 1 || dirty {
+		t.Fatalf("expected clean version 1 after graceful stop, got version=%d dirty=%v", v, dirty)
+	}
+
+	if !dbStub.EqualSequence([]string{"CREATE 1"}) {
+		t.Fatalf("expected only migration 1 to execute, got %v", dbStub.MigrationSequence)
+	}
+}
+
+func TestGracefulStopReadAndRunMigrations(t *testing.T) {
+	m, dbStub := newGracefulStopHarness(t)
+
+	ret := make(chan interface{}, m.PrefetchMigrations)
+	readerDone := make(chan struct{})
+	go func() {
+		defer close(readerDone)
+		m.readUp(-1, -1, ret)
+	}()
+
+	if err := m.runMigrations(ret); err != nil {
+		t.Fatalf("expected nil error on graceful stop, got %v", err)
+	}
+	<-readerDone
+
+	v, dirty, err := m.Version()
+	if err != nil {
+		t.Fatalf("expected version 1 after graceful stop, got err %v", err)
+	}
+	if v != 1 || dirty {
+		t.Fatalf("expected clean version 1 after graceful stop, got version=%d dirty=%v", v, dirty)
+	}
+	if !dbStub.EqualSequence([]string{"CREATE 1"}) {
+		t.Fatalf("expected only migration 1 to execute, got %v", dbStub.MigrationSequence)
 	}
 }
