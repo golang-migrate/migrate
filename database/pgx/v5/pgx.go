@@ -51,6 +51,10 @@ type Config struct {
 	MigrationsTableQuoted bool
 	MultiStatementEnabled bool
 	MultiStatementMaxSize int
+	// AtomicStep runs a migration file that carries AtomicStepMarker and its
+	// version write in one transaction. Files without the marker run as before.
+	// SetVersion then holds a dirty version back until Run has read the file.
+	AtomicStep bool
 }
 
 type Postgres struct {
@@ -59,6 +63,13 @@ type Postgres struct {
 	db       *sql.DB
 	isLocked atomic.Bool
 
+	// Atomic step state: the dirty version migrate asked for and not yet
+	// written, and the version a marked file already committed clean.
+	atomicPending    int
+	atomicHasPending bool
+	atomicDone       bool
+	atomicVersion    int
+
 	// Open and WithInstance need to guarantee that config is never nil
 	config *Config
 }
@@ -66,6 +77,10 @@ type Postgres struct {
 func WithInstance(instance *sql.DB, config *Config) (database.Driver, error) {
 	if config == nil {
 		return nil, ErrNilConfig
+	}
+
+	if config.AtomicStep && config.MultiStatementEnabled {
+		return nil, ErrAtomicStepMultiStatement
 	}
 
 	if err := instance.Ping(); err != nil {
@@ -192,6 +207,14 @@ func (p *Postgres) Open(url string) (database.Driver, error) {
 		}
 	}
 
+	atomicStep := false
+	if s := purl.Query().Get("x-atomic-step"); len(s) > 0 {
+		atomicStep, err = strconv.ParseBool(s)
+		if err != nil {
+			return nil, fmt.Errorf("unable to parse option x-atomic-step: %w", err)
+		}
+	}
+
 	px, err := WithInstance(db, &Config{
 		DatabaseName:          purl.Path,
 		MigrationsTable:       migrationsTable,
@@ -199,6 +222,7 @@ func (p *Postgres) Open(url string) (database.Driver, error) {
 		StatementTimeout:      time.Duration(statementTimeout) * time.Millisecond,
 		MultiStatementEnabled: multiStatementEnabled,
 		MultiStatementMaxSize: multiStatementMaxSize,
+		AtomicStep:            atomicStep,
 	})
 
 	if err != nil {
@@ -250,6 +274,9 @@ func (p *Postgres) Unlock() error {
 }
 
 func (p *Postgres) Run(migration io.Reader) error {
+	if p.config.AtomicStep && p.atomicHasPending {
+		return p.runPending(migration)
+	}
 	if p.config.MultiStatementEnabled {
 		var err error
 		if e := multistmt.Parse(migration, multiStmtDelimiter, p.config.MultiStatementMaxSize, func(m []byte) bool {
@@ -270,13 +297,18 @@ func (p *Postgres) Run(migration io.Reader) error {
 }
 
 func (p *Postgres) runStatement(statement []byte) error {
+	return p.execStatement(string(statement), statement, 0)
+}
+
+// execStatement sends query and reports errors against statement, the part of
+// query that starts offset characters in. The atomic step wraps the statement.
+func (p *Postgres) execStatement(query string, statement []byte, offset int) error {
 	ctx := context.Background()
 	if p.config.StatementTimeout != 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, p.config.StatementTimeout)
 		defer cancel()
 	}
-	query := string(statement)
 	if strings.TrimSpace(query) == "" {
 		return nil
 	}
@@ -286,7 +318,7 @@ func (p *Postgres) runStatement(statement []byte) error {
 			var line uint
 			var col uint
 			var lineColOK bool
-			line, col, lineColOK = computeLineFromPos(query, int(pgErr.Position))
+			line, col, lineColOK = computeLineFromPos(string(statement), int(pgErr.Position)-offset)
 			message := fmt.Sprintf("migration failed: %s", pgErr.Message)
 			if lineColOK {
 				message = fmt.Sprintf("%s (column %d)", message, col)
@@ -306,7 +338,7 @@ func computeLineFromPos(s string, pos int) (line uint, col uint, ok bool) {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	// pg docs: pos uses index 1 for the first character, and positions are measured in characters not bytes
 	runes := []rune(s)
-	if pos > len(runes) {
+	if pos < 0 || pos > len(runes) {
 		return 0, 0, false
 	}
 	sel := runes[:pos]
@@ -337,6 +369,14 @@ func runesLastIndex(input []rune, target rune) int {
 }
 
 func (p *Postgres) SetVersion(version int, dirty bool) error {
+	if p.config.AtomicStep && p.atomicSetVersion(version, dirty) {
+		return nil
+	}
+	return p.writeVersion(version, dirty)
+}
+
+// writeVersion replaces the version row in its own transaction.
+func (p *Postgres) writeVersion(version int, dirty bool) error {
 	tx, err := p.conn.BeginTx(context.Background(), &sql.TxOptions{})
 	if err != nil {
 		return &database.Error{OrigErr: err, Err: "transaction start failed"}
