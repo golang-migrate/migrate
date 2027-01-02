@@ -13,7 +13,7 @@ export POSTGRESQL_URL='postgres://postgres:password@localhost:5432/example?sslmo
 ```
 `sslmode=disable` means that the connection with our database will not be encrypted. Enabling it is left as an exercise.
 
-You can find further description of database URLs [here](README.md#database-urls).
+You can find further description of database URLs [here](../../README.md#database-urls).
 
 ## Create migrations
 Let's create table called `users`:
@@ -145,7 +145,7 @@ func main() {
 	}
 }
 ```
-You can find details [here](README.md#use-in-your-go-project)
+You can find details [here](../../README.md#use-in-your-go-project)
 
 ## Fix issue where migrations run twice
 

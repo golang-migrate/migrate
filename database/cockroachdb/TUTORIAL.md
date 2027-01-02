@@ -23,7 +23,7 @@ export COCKROACHDB_URL='cockroachdb://cockroach:@localhost:26257/example?sslmode
 
 **NOTE:** Do not use COCKROACH_URL as a variable name here, it's already in use for discrete parameters and you may run into connection problems. For more info check out [docs](https://www.cockroachlabs.com/docs/stable/connection-parameters.html#connect-using-discrete-parameters).
 
-You can find further description of database URLs [here](README.md#database-urls).
+You can find further description of database URLs [here](../../README.md#database-urls).
 
 ## Create migrations
 Let's create a table called `users`:
@@ -139,4 +139,4 @@ func main() {
 	}
 }
 ```
-You can find details [here](README.md#use-in-your-go-project)
+You can find details [here](../../README.md#use-in-your-go-project)
